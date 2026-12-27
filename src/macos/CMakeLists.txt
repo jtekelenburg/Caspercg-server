@@ -7,6 +7,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 add_executable(macos_contract_test tests/contract_test.cpp)
 add_test(NAME macos_contract COMMAND macos_contract_test)
+find_package(Threads REQUIRED)
+add_executable(macos_timer_test tests/darwin_timer_test.cpp ../common/os/macos/prec_timer.cpp)
+target_link_libraries(macos_timer_test PRIVATE Threads::Threads)
+add_test(NAME macos_timer COMMAND macos_timer_test)
+set_tests_properties(macos_timer PROPERTIES TIMEOUT 10)
 if(NOT APPLE)
     message(STATUS "Non-Apple host: portable contract tests only")
     return()
@@ -22,6 +27,19 @@ set(CASPARCG_MACOS_NDI_RUNTIME "" CACHE FILEPATH "Absolute path to trusted libnd
 foreach(framework Foundation Metal CoreAudio CoreMedia CoreVideo VideoToolbox AVFoundation)
     find_library(FW_${framework} NAMES ${framework} REQUIRED)
 endforeach()
+add_library(casparcg_darwin_os STATIC
+    ../common/os/macos/prec_timer.cpp
+    ../common/os/macos/filesystem.mm
+    ../common/os/macos/thread.mm
+    ../shell/macos_specific.mm)
+target_include_directories(casparcg_darwin_os PRIVATE ..)
+target_compile_options(casparcg_darwin_os PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+target_link_libraries(casparcg_darwin_os PUBLIC "${FW_Foundation}" Threads::Threads)
+add_executable(macos_darwin_os_test tests/darwin_os_test.mm)
+target_compile_options(macos_darwin_os_test PRIVATE -fobjc-arc)
+target_link_libraries(macos_darwin_os_test PRIVATE casparcg_darwin_os)
+add_test(NAME macos_darwin_os COMMAND macos_darwin_os_test)
+set_tests_properties(macos_darwin_os PROPERTIES TIMEOUT 15)
 add_library(casparcg_macos_native STATIC native_media.mm metal_context.mm)
 target_compile_options(casparcg_macos_native PRIVATE -fobjc-arc)
 target_link_libraries(casparcg_macos_native PUBLIC

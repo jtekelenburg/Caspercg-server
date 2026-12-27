@@ -44,4 +44,6 @@ jobs:
       - run: |
           c++ -std=c++20 -Wall -Wextra -Werror src/macos/tests/contract_test.cpp -o contract-test
           ./contract-test
+          c++ -std=c++20 -Wall -Wextra -Werror -pthread src/macos/tests/darwin_timer_test.cpp src/common/os/macos/prec_timer.cpp -o timer-test
+          ./timer-test
           python3 src/macos/tests/validate_ndi.py

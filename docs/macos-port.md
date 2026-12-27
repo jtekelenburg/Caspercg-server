@@ -1,4 +1,4 @@
-# Native macOS port — milestone 1
+# Native macOS port — milestone 2
 
 Baseline: upstream CasparCG 2.6 Dev, 31b6ef7. Branch: feature/macos.
 This is a development harness, **not** the playout server. The Apple build
@@ -30,8 +30,10 @@ GPU/codec performance and hardware availability cannot be inferred from a pass.
 
 ## Next milestones to enable the real server
 
-1. Darwin common OS implementations (filesystem, monotonic timer, thread priority)
-   and portable shell; avoid X11, Linux COM ABI, Linux ELF/dlopen assumptions.
+1. Darwin OS library added and exercised by the native probe test target: Unicode
+   filesystem lookup, path cleanup, monotonic frame pacing, thread names, best-effort
+   QoS, and X11-free CLI hooks. Full server linkage and real-machine timing still
+   need validation; Linux COM ABI and other Linux-specific assumptions remain.
 2. Separate renderer-independent core from OpenGL 4.5, SFML diagnostics and screen
    code; integrate the Vulkan renderer only after its precise device features pass.
 3. Replace temporary Metal blit probe with a real image_mixer implementation:
@@ -49,6 +51,21 @@ GPU/codec performance and hardware availability cannot be inferred from a pass.
    rendering and shared-texture strategy; then signed packaging.
 8. Full Windows/Linux regression builds and Mac hardware acceptance tests:
    verify frame timing, audio sync, device recovery and format parity.
+
+## Darwin library
+
+The macOS CMake target `casparcg_darwin_os` implements existing declarations in
+`common/os/filesystem.h`, `common/os/thread.h`, `common/prec_timer.h` and
+`shell/platform_specific.h`. It is linked to `macos_darwin_os_test`, not yet to
+the full server. It depends on Foundation and pthreads, not X11, Boost or OpenGL.
+The standalone timer test can also run on Linux or other C++20 POSIX hosts.
+The timer uses steady_clock and sleeps until each period is reached, then rebases
+to the observed time rather than issuing a catch-up burst. The smoke test checks
+early-return behavior, not low-jitter/genlock performance. Thread priority is
+best-effort QoS, not hard realtime. The CLI activity avoids App Nap but allows
+idle system sleep, and never blocks on keypress.
+Case-insensitive lookup preserves existing path semantics and declines ambiguous
+case-folded matches on case-sensitive volumes. Empty paths are not resolved.
 
 ## Validation boundaries
 
