@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "native_media.h"
+#include <dlfcn.h>
+#include <iostream>
+#include <string_view>
+
+int main(int argc, char** argv)
+{
+    if (argc == 2 && std::string_view(argv[1]) == "--media") return caspar::macos::media_probe();
+    if (argc == 2 && std::string_view(argv[1]) == "--metal") return caspar::macos::metal_probe();
+    if (argc == 3 && std::string_view(argv[1]) == "--ndi") {
+        if (argv[2][0] != '/') {
+            std::cerr << "Supply an absolute path to the trusted NDI runtime\n";
+            return 2;
+        }
+        void* handle = dlopen(argv[2], RTLD_LOCAL | RTLD_NOW);
+        if (!handle) { std::cerr << dlerror() << '\n'; return 1; }
+        bool found = dlsym(handle, "NDIlib_v6_load") != nullptr;
+        dlclose(handle);
+        std::cout << "NDI v6 entry point present=" << found << '\n';
+        return found ? 0 : 1;
+    }
+    std::cerr << "Usage: casparcg-macos-probe --media | --metal | --ndi /path/libndi.dylib\n";
+    return 2;
+}

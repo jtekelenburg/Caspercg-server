@@ -1,0 +1,47 @@
+name: macOS port probes
+on:
+  push:
+    branches: [feature/macos]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify runner architecture
+        run: test "$(uname -m)" = "${{ matrix.arch }}"
+      - name: Configure native probes
+        run: cmake -S src -B build-macos -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+      - name: Compile
+        run: cmake --build build-macos --parallel 2
+      - name: Test
+        run: ctest --test-dir build-macos --output-on-failure -V
+      - name: Verify four-channel NDI example
+        run: python3 src/macos/tests/validate_ndi.py
+      - name: Install optional open dependencies
+        run: brew install ffmpeg pkgconf vulkan-headers vulkan-loader
+      - name: Compile optional probes
+        run: |
+          cmake -S src -B build-optional -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCASPARCG_MACOS_VULKAN=ON -DCASPARCG_MACOS_FFMPEG=ON
+          cmake --build build-optional --parallel 2
+      - name: Test optional probes (GPU absence is a skip)
+        run: ctest --test-dir build-optional --output-on-failure -V
+  portable-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          c++ -std=c++20 -Wall -Wextra -Werror src/macos/tests/contract_test.cpp -o contract-test
+          ./contract-test
+          python3 src/macos/tests/validate_ndi.py

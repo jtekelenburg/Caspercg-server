@@ -7,6 +7,12 @@ set(CONFIG_VERSION_MINOR 6)
 set(CONFIG_VERSION_BUG 0)
 set(CONFIG_VERSION_TAG "Dev")
 
+# Keep the existing Windows/Linux paths intact while bringing up Darwin.
+if(APPLE)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/CMakeModules/Bootstrap_macOS.cmake")
+    return()
+endif()
+
 # support for language servers (eg, clangd or ccls)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 

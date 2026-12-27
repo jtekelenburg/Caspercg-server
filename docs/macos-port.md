@@ -1,0 +1,59 @@
+# Native macOS port — milestone 1
+
+Baseline: upstream CasparCG 2.6 Dev, 31b6ef7. Branch: feature/macos.
+This is a development harness, **not** the playout server. The Apple build
+selects a separate bootstrap and intentionally fails if
+CASPARCG_MACOS_FULL_SERVER=ON. Linux and Windows continue down their existing
+build paths. No upstream accelerator or hardware SDK implementation is replaced.
+
+## Build / test (Xcode command line tools and CMake >= 3.28)
+
+    cmake -S src -B build-macos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+    cmake --build build-macos
+    ctest --test-dir build-macos -V
+
+On Intel, select x86_64 and use native Intel dependencies. Universal builds
+are not yet validated. Optional flags:
+- CASPARCG_MACOS_VULKAN=ON: requires Vulkan headers and loader, queries the
+  exact upstream feature gate. Install a compatible ICD separately: investigate
+  KosmicKrisp on Apple Silicon and MoltenVK where applicable.
+- CASPARCG_MACOS_FFMPEG=ON: pkg-config and libavcodec/libavutil; checks registration
+  of VideoToolbox hardware context and encoder names, not actual encoding.
+- CASPARCG_MACOS_DECKLINK_SDK=/path/to/mac-sdk/include: compile-only header check.
+- CASPARCG_MACOS_CEF_SDK=/path/to/CEF: CEF 150 compile-only headers.
+- CASPARCG_MACOS_NDI_RUNTIME=/absolute/path/libndi.dylib: runtime ABI symbol probe.
+  Only use a trusted runtime. Existing NDI headers already select libndi.dylib
+  on Apple; this step does not initialize, advertise, or transmit NDI.
+
+Tests report Metal device absence or lack of suitable Vulkan device as SKIP (77);
+GPU/codec performance and hardware availability cannot be inferred from a pass.
+
+## Next milestones to enable the real server
+
+1. Darwin common OS implementations (filesystem, monotonic timer, thread priority)
+   and portable shell; avoid X11, Linux COM ABI, Linux ELF/dlopen assumptions.
+2. Separate renderer-independent core from OpenGL 4.5, SFML diagnostics and screen
+   code; integrate the Vulkan renderer only after its precise device features pass.
+3. Replace temporary Metal blit probe with a real image_mixer implementation:
+   texture/upload ownership, pixel formats, color spaces, blending, synchronization,
+   output readback, IOSurface/CVPixelBuffer integration, then parity tests.
+4. AVFoundation producer with explicit permission UX; CoreAudio consumer with
+   sample clock, bounded FIFO and device changes. Implement VideoToolbox
+   frame import/export paths and actual codec integration.
+5. DeckLink macOS COM-like interface and CFString ownership; vendor dispatch,
+   scheduled capture/playback, genlock, VANC and 8/10-bit pixel paths.
+6. NDI runtime loader and actual producer/consumer build after portable core.
+   Validate four independent outputs using examples/ndi-four-outputs.config
+   on a separate full server (works as a configuration example for Windows/Linux).
+7. CEF macOS framework and helper bundle, sandbox, main run loop, off-screen
+   rendering and shared-texture strategy; then signed packaging.
+8. Full Windows/Linux regression builds and Mac hardware acceptance tests:
+   verify frame timing, audio sync, device recovery and format parity.
+
+## Validation boundaries
+
+Portable contract tests cover frame layout arithmetic and the Vulkan feature
+gate. XML test checks configuration shape only. Native CI targets real
+architecture-specific macOS runners and builds probes, not production server.
+No vendor SDK is bundled, no hardware is opened by SDK header tests, and no
+video is captured or transmitted by the probe executable.
