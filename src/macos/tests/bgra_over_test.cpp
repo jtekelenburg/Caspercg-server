@@ -20,5 +20,15 @@ int main()
     catch (const std::invalid_argument&) {}
     try { (void)cpu_over(a, {2,2,8,std::span(bg).first(15)}); return 4; }
     catch (const std::invalid_argument&) {}
+    if (cpu_layer(a,b,identity_layer(a)) != expected) return 5;
+    const std::array<std::uint8_t,8> source{10,0,0,255, 20,0,0,255};
+    const std::array<std::uint8_t,16> blank{};
+    bgra_view s{2,1,8,source}, canvas{2,2,8,blank};
+    auto rotated=cpu_layer(s,canvas,{0,0,2,1,1,0,1,2,255,1});
+    if (rotated != std::vector<std::uint8_t>{0,0,0,0,10,0,0,255,0,0,0,0,20,0,0,255}) return 6;
+    auto clipped=cpu_layer(s,canvas,{1,0,1,1,-1,0,2,2,128,0});
+    if (clipped != std::vector<std::uint8_t>{10,0,0,128,0,0,0,0,10,0,0,128,0,0,0,0}) return 7;
+    try { (void)cpu_layer(s,canvas,{0,0,3,1,0,0,2,2,255,0}); return 8; }
+    catch (const std::invalid_argument&) {}
     std::cout << "BGRA alpha-over, padded rows and invalid layouts OK\n";
 }

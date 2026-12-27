@@ -1,4 +1,4 @@
-# Native macOS port — milestone 3
+# Native macOS port — milestone 4
 
 Baseline: upstream CasparCG 2.6 Dev, 31b6ef7. Branch: feature/macos.
 This is a development harness, **not** the playout server. The Apple build
@@ -81,13 +81,33 @@ video is captured or transmitted by the probe executable.
 The CPU reference and Metal compute shader use identical rounded integer
 premultiplied BGRA8 alpha-over math, accepting padded source rows and
 returning tightly packed output. Inputs must be in the same color space;
-there is no transfer-function conversion, HDR, scaling, effects, or
+there is no transfer-function conversion, HDR, effects, or
 straight-alpha conversion. The GPU parity test processes four independent
 synthetic frames (not NDI streams). The implementation is synchronous and
-allocates buffers, a pipeline and command queue on each invocation: it is
-a correctness scaffold, not a realtime or zero-copy production mixer.
+reuses a pipeline, command queue and three capacity-growing staging buffers
+per compositor instance. Layer placement supports integer crop, clipped
+position, nearest-neighbor scaling, clockwise quarter-turns and opacity.
+The CPU reference uses the same integer mapping and blend math. Tests check
+all four rotations and reuse across dimensions. It is still a buffer-based
+correctness scaffold, not a texture, realtime or zero-copy production mixer.
+Each instance serializes calls; independent output channels may own separate
+instances. The server image_mixer has not been wired to this implementation.
 
 Native CI no longer installs Homebrew dependencies. Optional FFmpeg/Vulkan
 probes run separately, with a 90-minute budget per architecture, so dependency
 installation failure cannot fail the native workflow. The Vulkan loader alone
 does not supply an ICD; absence of a compatible device remains a skip.
+
+## Native VideoToolbox encoding test
+
+The native target now directly exercises VTCompressionSession (no FFmpeg
+dependency) with three synthetic 128x96 BGRA IOSurface-backed pixel buffers,
+30 fps timestamps and compressed H.264/HEVC sample validation. Default mode
+requests hardware acceleration but allows software; hardware-only tests
+require and verify the actual hardware encoder property. An unavailable
+encoder is a skip, never a pass. These are encode probes, not a complete
+file/stream muxer, decode test, or server FFmpeg consumer integration.
+
+    ./build-macos/macos/casparcg-macos-probe --videotoolbox h264 --hardware-only
+
+Use the actual build output path if generated under a different directory.

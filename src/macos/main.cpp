@@ -8,6 +8,14 @@ int main(int argc, char** argv)
 {
     if (argc == 2 && std::string_view(argv[1]) == "--media") return caspar::macos::media_probe();
     if (argc == 2 && std::string_view(argv[1]) == "--metal") return caspar::macos::metal_probe();
+    if (argc == 3 || argc == 4) {
+        if (std::string_view(argv[1]) == "--videotoolbox") {
+            const std::string_view codec=argv[2];
+            if ((codec!="h264" && codec!="hevc") ||
+                (argc==4 && std::string_view(argv[3])!="--hardware-only")) return 2;
+            return caspar::macos::videotoolbox_encode_probe(codec=="hevc",argc==4);
+        }
+    }
     if (argc == 3 && std::string_view(argv[1]) == "--ndi") {
         if (argv[2][0] != '/') {
             std::cerr << "Supply an absolute path to the trusted NDI runtime\n";
@@ -20,6 +28,6 @@ int main(int argc, char** argv)
         std::cout << "NDI v6 entry point present=" << found << '\n';
         return found ? 0 : 1;
     }
-    std::cerr << "Usage: casparcg-macos-probe --media | --metal | --ndi /path/libndi.dylib\n";
+    std::cerr << "Usage: casparcg-macos-probe --media | --metal | --videotoolbox h264|hevc [--hardware-only] | --ndi /path/libndi.dylib\n";
     return 2;
 }

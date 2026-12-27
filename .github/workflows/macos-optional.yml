@@ -24,8 +24,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: test "$(uname -m)" = "${{ matrix.arch }}"
-      - run: brew install ffmpeg pkgconf vulkan-headers vulkan-loader
-      - run: |
-          cmake -S src -B build-optional -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_PREFIX_PATH="$(brew --prefix)" -DCASPARCG_MACOS_VULKAN=ON -DCASPARCG_MACOS_FFMPEG=ON
-          cmake --build build-optional --parallel 2
-      - run: ctest --test-dir build-optional --output-on-failure -V -R 'macos_(ffmpeg_videotoolbox|vulkan_features)'
+      - name: Vulkan headers and loader (independent of FFmpeg)
+        run: |
+          for formula in vulkan-headers vulkan-loader; do
+            brew list --versions "$formula" || brew install "$formula"
+          done
+          cmake -S src -B build-vulkan -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_PREFIX_PATH="$(brew --prefix)" -DCASPARCG_MACOS_VULKAN=ON
+          cmake --build build-vulkan --target macos_vulkan_probe --parallel 2
+          ctest --test-dir build-vulkan --output-on-failure -V -R '^macos_vulkan_features
+      - name: FFmpeg VideoToolbox registration (reuse installed libraries)
+        if: ${{ !cancelled() }}
+        run: |
+          command -v pkg-config || brew install pkgconf
+          if ! pkg-config --exists libavcodec libavutil; then
+            brew list --versions ffmpeg || brew install ffmpeg
+            export PKG_CONFIG_PATH="$(brew --prefix ffmpeg)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          fi
+          pkg-config --exists libavcodec libavutil
+          cmake -S src -B build-ffmpeg -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_PREFIX_PATH="$(brew --prefix)" -DCASPARCG_MACOS_FFMPEG=ON
+          cmake --build build-ffmpeg --target macos_ffmpeg_probe --parallel 2
+          ctest --test-dir build-ffmpeg --output-on-failure -V -R '^macos_ffmpeg_videotoolbox
