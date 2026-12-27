@@ -31,3 +31,14 @@ set_target_properties(casparcg-macos-core-test PROPERTIES CXX_STANDARD 20 CXX_ST
 target_link_libraries(casparcg-macos-core-test PRIVATE protocol core common TBB::tbb TBB::tbbmalloc Threads::Threads)
 add_test(NAME macos_upstream_core COMMAND casparcg-macos-core-test)
 set_tests_properties(macos_upstream_core PROPERTIES TIMEOUT 30)
+
+# Keep the restricted adapter out of the production accelerator selection
+# until the remaining upstream image_mixer operations are implemented.
+add_library(casparcg_macos_core_mixer STATIC macos/core_metal_image_mixer.cpp)
+set_target_properties(casparcg_macos_core_mixer PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(casparcg_macos_core_mixer PUBLIC core common casparcg_macos_native)
+add_executable(casparcg-macos-core-mixer-test macos/tests/core_metal_mixer_test.cpp)
+set_target_properties(casparcg-macos-core-mixer-test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(casparcg-macos-core-mixer-test PRIVATE casparcg_macos_core_mixer)
+add_test(NAME macos_upstream_mixer COMMAND casparcg-macos-core-mixer-test)
+set_tests_properties(macos_upstream_mixer PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)

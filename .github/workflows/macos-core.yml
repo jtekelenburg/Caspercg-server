@@ -2,7 +2,7 @@ name: macOS upstream core
 on:
   push:
     branches: [feature/macos]
-    paths: ['src/CMakeModules/**', 'src/common/**', 'src/core/**', 'src/protocol/**', 'src/macos/tests/upstream_core_test.cpp', '.github/workflows/macos-core.yml']
+    paths: ['src/CMakeModules/**', 'src/common/**', 'src/core/**', 'src/protocol/**', 'src/macos/**', '.github/workflows/macos-core.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +33,6 @@ jobs:
       - name: Configure actual core targets
         run: cmake -S src -B build-core -DCASPARCG_MACOS_CORE=ON -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_PREFIX_PATH="$(brew --prefix)"
       - name: Build existing common, core and protocol
-        run: cmake --build build-core --target casparcg-macos-core-test --parallel 2
-      - name: Test actual AMCP command handlers and loopback TCP
-        run: ctest --test-dir build-core -V --output-on-failure -R '^macos_upstream_core$'
+        run: cmake --build build-core --target casparcg-macos-core-test casparcg-macos-core-mixer-test --parallel 2
+      - name: Test upstream AMCP and mixer
+        run: ctest --test-dir build-core -V --output-on-failure -R '^macos_upstream_(core|mixer)$'

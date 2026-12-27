@@ -1,4 +1,4 @@
-# Native macOS port — milestone 7
+# Native macOS port — milestone 8
 
 Baseline: upstream CasparCG 2.6 Dev, 31b6ef7. Branch: feature/macos.
 This is a development harness, **not** the playout server. The Apple build
@@ -171,3 +171,25 @@ or externally accessible service. The production shell executable and
 image mixer integration are still missing; CASPARCG_MACOS_FULL_SERVER
 continues to reject configuration. Native compilation and execution are
 pending the dedicated CI workflow.
+
+## Master image_mixer interface bring-up
+
+The optional upstream-core configuration now compiles an adapter implementing
+the existing core::image_mixer / frame_factory / frame_visitor interfaces and
+uses the existing core::mixer and color producer in a native CI test. A normal,
+flat, progressive premultiplied BT.709 BGRA8 layer can use integer pixel fill
+translation/scale and opacity; the adapter retains producer frame ownership
+and returns host memory via the existing future/result contract. Nearest
+neighbor sampling and 8-bit opacity quantization are temporary approximations.
+
+The adapter rejects unported formats, interlacing, nonnormal blend modes,
+key/mix, grading, cropping, rotation, perspective and fractional pixel
+placement rather than silently ignoring them. The output has no native
+core::texture object; the master ABI currently expects binding semantics
+for OpenGL. This is not a full rendering backend, not zero-copy, and not
+selected by the production accelerator or shell. The native test exercises
+two existing color frames, their opacity and fill placement through the
+real upstream mixer and verifies recovery after an unsupported operation.
+
+    cmake --build build-core --target casparcg-macos-core-mixer-test
+    ctest --test-dir build-core -R '^macos_upstream_mixer$' -V
