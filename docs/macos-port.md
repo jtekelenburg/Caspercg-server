@@ -1,4 +1,4 @@
-# Native macOS port — milestone 2
+# Native macOS port — milestone 3
 
 Baseline: upstream CasparCG 2.6 Dev, 31b6ef7. Branch: feature/macos.
 This is a development harness, **not** the playout server. The Apple build
@@ -36,7 +36,8 @@ GPU/codec performance and hardware availability cannot be inferred from a pass.
    need validation; Linux COM ABI and other Linux-specific assumptions remain.
 2. Separate renderer-independent core from OpenGL 4.5, SFML diagnostics and screen
    code; integrate the Vulkan renderer only after its precise device features pass.
-3. Replace temporary Metal blit probe with a real image_mixer implementation:
+3. A headless Metal compute primitive now performs premultiplied BGRA8 alpha-over.
+   Integrate it into a real image_mixer implementation:
    texture/upload ownership, pixel formats, color spaces, blending, synchronization,
    output readback, IOSurface/CVPixelBuffer integration, then parity tests.
 4. AVFoundation producer with explicit permission UX; CoreAudio consumer with
@@ -74,3 +75,19 @@ gate. XML test checks configuration shape only. Native CI targets real
 architecture-specific macOS runners and builds probes, not production server.
 No vendor SDK is bundled, no hardware is opened by SDK header tests, and no
 video is captured or transmitted by the probe executable.
+
+## Metal alpha-over primitive and CI isolation
+
+The CPU reference and Metal compute shader use identical rounded integer
+premultiplied BGRA8 alpha-over math, accepting padded source rows and
+returning tightly packed output. Inputs must be in the same color space;
+there is no transfer-function conversion, HDR, scaling, effects, or
+straight-alpha conversion. The GPU parity test processes four independent
+synthetic frames (not NDI streams). The implementation is synchronous and
+allocates buffers, a pipeline and command queue on each invocation: it is
+a correctness scaffold, not a realtime or zero-copy production mixer.
+
+Native CI no longer installs Homebrew dependencies. Optional FFmpeg/Vulkan
+probes run separately, with a 90-minute budget per architecture, so dependency
+installation failure cannot fail the native workflow. The Vulkan loader alone
+does not supply an ICD; absence of a compatible device remains a skip.
