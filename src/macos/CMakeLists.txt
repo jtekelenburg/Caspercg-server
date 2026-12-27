@@ -59,7 +59,12 @@ set_tests_properties(macos_metal_composite PROPERTIES SKIP_RETURN_CODE 77 TIMEOU
 foreach(codec h264 hevc)
     add_test(NAME macos_vt_${codec} COMMAND casparcg-macos-probe --videotoolbox ${codec})
     add_test(NAME macos_vt_${codec}_hardware COMMAND casparcg-macos-probe --videotoolbox ${codec} --hardware-only)
-    set_tests_properties(macos_vt_${codec} macos_vt_${codec}_hardware PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+    add_test(NAME macos_vt_${codec}_roundtrip COMMAND casparcg-macos-probe --videotoolbox-roundtrip ${codec})
+    add_test(NAME macos_vt_${codec}_roundtrip_hw COMMAND casparcg-macos-probe --videotoolbox-roundtrip ${codec} --hardware-only)
+    add_test(NAME macos_vt_${codec}_metal COMMAND casparcg-macos-probe --videotoolbox-metal ${codec})
+    set_tests_properties(macos_vt_${codec} macos_vt_${codec}_hardware
+        macos_vt_${codec}_roundtrip macos_vt_${codec}_roundtrip_hw macos_vt_${codec}_metal
+        PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
 endforeach()
 if(CASPARCG_MACOS_NDI_RUNTIME)
     add_test(NAME macos_ndi_abi COMMAND casparcg-macos-probe --ndi "${CASPARCG_MACOS_NDI_RUNTIME}")

@@ -1,4 +1,4 @@
-# Native macOS port — milestone 4
+# Native macOS port — milestone 5
 
 Baseline: upstream CasparCG 2.6 Dev, 31b6ef7. Branch: feature/macos.
 This is a development harness, **not** the playout server. The Apple build
@@ -105,9 +105,23 @@ dependency) with three synthetic 128x96 BGRA IOSurface-backed pixel buffers,
 30 fps timestamps and compressed H.264/HEVC sample validation. Default mode
 requests hardware acceleration but allows software; hardware-only tests
 require and verify the actual hardware encoder property. An unavailable
-encoder is a skip, never a pass. These are encode probes, not a complete
-file/stream muxer, decode test, or server FFmpeg consumer integration.
+encoder is a skip, never a pass. These are probes, not a complete file/stream muxer or server FFmpeg consumer integration.
 
     ./build-macos/macos/casparcg-macos-probe --videotoolbox h264 --hardware-only
 
 Use the actual build output path if generated under a different directory.
+
+## VideoToolbox decode and Metal interoperability
+
+Round-trip mode retains the native compressed CMSampleBuffers, including
+codec configuration and presentation timestamps, and feeds them directly
+into VTDecompressionSession. It checks three decoded BGRA frames, timestamps,
+dimensions and a tolerant synthetic color patch. Hardware-only mode requires
+both encoder and decoder hardware. Metal mode imports a decoded pixel buffer
+via CVMetalTextureCache and checks a GPU blit against its CPU-visible bytes;
+the texture is not populated from a separate CPU upload. Readback is for
+validation only. No container demux, audio, live NDI or production image mixer
+integration is claimed.
+
+    ./build-macos/macos/casparcg-macos-probe --videotoolbox-roundtrip h264 --hardware-only
+    ./build-macos/macos/casparcg-macos-probe --videotoolbox-metal hevc
