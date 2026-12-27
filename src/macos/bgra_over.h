@@ -53,21 +53,26 @@ struct layer_params {
     std::uint32_t tw, th, opacity, rotation;
 };
 static_assert(sizeof(layer_params) == 52);
-inline layer_params checked_layer(bgra_view fg, bgra_view bg, layer_placement p)
+inline layer_params checked_layer_dimensions(std::size_t fw,std::size_t fh,std::size_t bw,std::size_t bh,layer_placement p)
 {
     constexpr std::size_t limit = 16384;
-    if (!valid_bgra_layout(fg.width, fg.height, fg.stride, fg.bytes.size()) ||
-        !valid_bgra_layout(bg.width, bg.height, bg.stride, bg.bytes.size()) ||
-        fg.width > limit || fg.height > limit || bg.width > limit || bg.height > limit ||
-        !p.cw || !p.ch || p.sx >= fg.width || p.sy >= fg.height ||
-        p.cw > fg.width - p.sx || p.ch > fg.height - p.sy ||
+    if (!fw || !fh || !bw || !bh || fw > limit || fh > limit || bw > limit || bh > limit ||
+        !p.cw || !p.ch || p.sx >= fw || p.sy >= fh ||
+        p.cw > fw - p.sx || p.ch > fh - p.sy ||
         !p.tw || !p.th || p.tw > limit || p.th > limit ||
         p.dx < -32768 || p.dx > 32768 || p.dy < -32768 || p.dy > 32768 ||
         p.opacity > 255 || p.rotation > 3)
         throw std::invalid_argument("invalid layer parameters");
-    return {static_cast<std::uint32_t>(fg.width), static_cast<std::uint32_t>(bg.width),
-            static_cast<std::uint32_t>(bg.height), p.sx, p.sy, p.cw, p.ch,
+    return {static_cast<std::uint32_t>(fw), static_cast<std::uint32_t>(bw),
+            static_cast<std::uint32_t>(bh), p.sx, p.sy, p.cw, p.ch,
             p.dx, p.dy, p.tw, p.th, p.opacity, p.rotation};
+}
+inline layer_params checked_layer(bgra_view fg,bgra_view bg,layer_placement p)
+{
+    if (!valid_bgra_layout(fg.width,fg.height,fg.stride,fg.bytes.size()) ||
+        !valid_bgra_layout(bg.width,bg.height,bg.stride,bg.bytes.size()))
+        throw std::invalid_argument("invalid BGRA layout");
+    return checked_layer_dimensions(fg.width,fg.height,bg.width,bg.height,p);
 }
 inline layer_placement identity_layer(bgra_view a)
 {

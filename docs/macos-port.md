@@ -1,4 +1,4 @@
-# Native macOS port — milestone 5
+# Native macOS port — milestone 6
 
 Baseline: upstream CasparCG 2.6 Dev, 31b6ef7. Branch: feature/macos.
 This is a development harness, **not** the playout server. The Apple build
@@ -88,8 +88,8 @@ reuses a pipeline, command queue and three capacity-growing staging buffers
 per compositor instance. Layer placement supports integer crop, clipped
 position, nearest-neighbor scaling, clockwise quarter-turns and opacity.
 The CPU reference uses the same integer mapping and blend math. Tests check
-all four rotations and reuse across dimensions. It is still a buffer-based
-correctness scaffold, not a texture, realtime or zero-copy production mixer.
+all four rotations and reuse across dimensions. This buffer-based correctness scaffold remains available beside the native
+texture mixer below.
 Each instance serializes calls; independent output channels may own separate
 instances. The server image_mixer has not been wired to this implementation.
 
@@ -125,3 +125,24 @@ integration is claimed.
 
     ./build-macos/macos/casparcg-macos-probe --videotoolbox-roundtrip h264 --hardware-only
     ./build-macos/macos/casparcg-macos-probe --videotoolbox-metal hevc
+
+## IOSurface texture compositor and encoder handoff
+
+A reusable Metal pixel-buffer mixer imports two premultiplied BGRA IOSurface
+inputs and a distinct output as textures via CVMetalTextureCache. It uses the
+same integer crop, scaling, rotation and alpha-over contract as the CPU reference.
+No intermediate host upload or readback is used by compose(); it waits for GPU
+completion before returning. Output aliasing and invalid dimensions are rejected.
+The standalone texture test performs CPU/GPU pixel parity and alias testing.
+
+The pipeline probe composites two synthetic sources directly into a BGRA buffer
+from the VTCompressionSession pool, encodes that buffer, decodes the samples and
+imports the decoded frame into Metal. The source generator uses CPU-filled buffers;
+the compositor does not map its output before encoding. The codec may internally
+convert or copy BGRA; no end-to-end zero-copy or realtime guarantee is implied.
+
+    ./build-macos/macos/casparcg-macos-probe --metal-texture
+    ./build-macos/macos/casparcg-macos-probe --videotoolbox-pipeline h264 --hardware-only
+
+This remains a native harness: the existing CasparCG image_mixer and consumers
+are not yet connected.

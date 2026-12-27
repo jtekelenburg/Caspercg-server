@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "native_media.h"
+#include "metal_pixel_mixer.h"
 #import <Foundation/Foundation.h>
 #import <VideoToolbox/VideoToolbox.h>
 #import <CoreVideo/CoreVideo.h>
@@ -178,10 +179,16 @@ int decode_samples(const encode_result& source,bool hardware_only,bool metal_int
     return finish(metal_interop?metal_import(result.middle):0);
 }
 }
-int videotoolbox_encode_probe(bool hevc,bool hardware_only,bool roundtrip,bool metal_interop)
+int videotoolbox_encode_probe(bool hevc,bool hardware_only,bool roundtrip,bool metal_interop,bool gpu_input)
 {
     @autoreleasepool {
         constexpr int width=128, height=96;
+        std::unique_ptr<metal_pixel_mixer> mixer;
+        if(gpu_input) {
+            try { mixer=std::make_unique<metal_pixel_mixer>(); }
+            catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }
+            if(!mixer->available()) return 77;
+        }
         encode_result result{hevc?kCMVideoCodecType_HEVC:kCMVideoCodecType_H264,roundtrip};
         NSDictionary* spec=hardware_only
             ? @{(__bridge NSString*)kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder:@YES}
@@ -189,6 +196,7 @@ int videotoolbox_encode_probe(bool hevc,bool hardware_only,bool roundtrip,bool m
         NSDictionary* attrs=@{(__bridge NSString*)kCVPixelBufferPixelFormatTypeKey:@(kCVPixelFormatType_32BGRA),
                               (__bridge NSString*)kCVPixelBufferWidthKey:@(width),
                               (__bridge NSString*)kCVPixelBufferHeightKey:@(height),
+                              (__bridge NSString*)kCVPixelBufferMetalCompatibilityKey:@YES,
                               (__bridge NSString*)kCVPixelBufferIOSurfacePropertiesKey:@{}};
         VTCompressionSessionRef session=nullptr;
         OSStatus status=VTCompressionSessionCreate(kCFAllocatorDefault,width,height,result.codec,
@@ -213,6 +221,10 @@ int videotoolbox_encode_probe(bool hevc,bool hardware_only,bool roundtrip,bool m
             CVPixelBufferRef frame=nullptr;
             if (CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault,pool,&frame)!=kCVReturnSuccess || !frame)
                 return finish(1);
+            if(gpu_input) {
+                try { render_encoder_test_frame(*mixer,frame,n); }
+                catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; CVPixelBufferRelease(frame); return finish(1); }
+            } else {
             if (CVPixelBufferLockBaseAddress(frame,0)!=kCVReturnSuccess) {
                 CVPixelBufferRelease(frame); return finish(1);
             }
@@ -228,6 +240,7 @@ int videotoolbox_encode_probe(bool hevc,bool hardware_only,bool roundtrip,bool m
                 p[2]=static_cast<std::uint8_t>(n*80); p[3]=255;
             }
             CVPixelBufferUnlockBaseAddress(frame,0);
+            }
             status=VTCompressionSessionEncodeFrame(session,frame,CMTimeMake(n,30),CMTimeMake(1,30),
                                                    nullptr,nullptr,nullptr);
             CVPixelBufferRelease(frame);
@@ -240,7 +253,7 @@ int videotoolbox_encode_probe(bool hevc,bool hardware_only,bool roundtrip,bool m
         bool hardware=hw_status==noErr && property && CFEqual(property,kCFBooleanTrue);
         if (property) CFRelease(property);
         std::cout << "VideoToolbox "<<(hevc?"HEVC":"H264")<<" frames="<<result.frames.load()
-                  <<" bytes="<<result.bytes.load()<<" hardware="<<(hw_status==noErr?(hardware?"yes":"no"):"unknown")<<'\n';
+                  <<" bytes="<<result.bytes.load()<<" gpu_input="<<gpu_input<<" hardware="<<(hw_status==noErr?(hardware?"yes":"no"):"unknown")<<'\n';
         if (status!=noErr || result.failed || result.frames!=3 || result.pts_mask!=7 || !result.bytes ||
             (hardware_only && !hardware)) return finish(1);
         finish(0);
