@@ -81,7 +81,11 @@ set(HEADERS
 casparcg_add_library(core SOURCES ${SOURCES} ${HEADERS})
 target_include_directories(core PRIVATE ..)
 target_precompile_headers(core PRIVATE StdAfx.h)
-target_link_libraries(core PRIVATE common GLEW::glew sfml-graphics)
+if(APPLE AND CASPARCG_MACOS_CORE)
+    target_link_libraries(core PRIVATE common)
+else()
+    target_link_libraries(core PRIVATE common GLEW::glew sfml-graphics)
+endif()
 
 source_group(sources ./*)
 source_group(sources\\consumer consumer/*)

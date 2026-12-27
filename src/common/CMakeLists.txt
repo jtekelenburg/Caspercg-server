@@ -13,7 +13,9 @@ set(SOURCES
 		tweener.cpp
 		utf.cpp
 )
-if (MSVC)
+if(APPLE AND CASPARCG_MACOS_CORE)
+    list(REMOVE_ITEM SOURCES gl/gl_check.cpp)
+elseif (MSVC)
 	list(APPEND SOURCES
 			compiler/vs/disable_silly_warnings.h
 
@@ -65,7 +67,12 @@ set(HEADERS
 casparcg_add_library(common SOURCES ${SOURCES} ${HEADERS})
 target_include_directories(common PRIVATE ..)
 target_precompile_headers(common PRIVATE stdafx.h)
-target_link_libraries(common PRIVATE GLEW::glew)
+if(APPLE AND CASPARCG_MACOS_CORE)
+    target_link_libraries(common PUBLIC casparcg_darwin_os Boost::thread Boost::filesystem
+        Boost::log_setup Boost::log Boost::locale Boost::regex Boost::date_time Boost::coroutine TBB::tbbmalloc)
+else()
+    target_link_libraries(common PRIVATE GLEW::glew)
+endif()
 
 source_group(sources ./*)
 source_group(sources\\gl gl/*)

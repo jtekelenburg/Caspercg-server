@@ -380,6 +380,12 @@ AsyncEventServer::AsyncEventServer(std::shared_ptr<boost::asio::io_context>    i
 }
 
 AsyncEventServer::~AsyncEventServer() { impl_->stop(); }
+#ifdef CASPARCG_MACOS_HEADLESS_CORE
+unsigned short AsyncEventServer::local_port_for_test() const
+{
+    return impl_->acceptor_.local_endpoint().port();
+}
+#endif
 
 void AsyncEventServer::add_client_lifecycle_object_factory(const lifecycle_factory_t& factory)
 {

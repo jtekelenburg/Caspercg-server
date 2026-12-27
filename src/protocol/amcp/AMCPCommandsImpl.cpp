@@ -58,7 +58,12 @@
 #include <algorithm>
 #include <fstream>
 #include <future>
+#ifdef CASPARCG_MACOS_HEADLESS_CORE
+#include <iomanip>
+#include <locale>
+#else
 #include <format>
+#endif
 #include <memory>
 
 #if defined(__GNUC__) && __GNUC__ == 14
@@ -1956,8 +1961,31 @@ std::wstring info_server_command(command_context& ctx)
     auto d          = duration_cast<days>(uptime);
 
     boost::property_tree::wptree info;
+#ifdef CASPARCG_MACOS_HEADLESS_CORE
+    // Same UTC ISO timestamp and DD:HH:MM:SS fields as master, without
+    // the libc++ chrono-format availability constraint on macOS 13.
+    const auto date = year_month_day{floor<days>(start_time)};
+    const auto clock = hh_mm_ss{start_time - floor<days>(start_time)};
+    const auto elapsed = hh_mm_ss{uptime - d};
+    std::wostringstream start, duration;
+    start.imbue(std::locale::classic());
+    duration.imbue(std::locale::classic());
+    start << std::setfill(L'0') << std::setw(4) << static_cast<int>(date.year())
+          << L'-' << std::setw(2) << static_cast<unsigned>(date.month())
+          << L'-' << std::setw(2) << static_cast<unsigned>(date.day())
+          << L'T' << std::setw(2) << clock.hours().count()
+          << L':' << std::setw(2) << clock.minutes().count()
+          << L':' << std::setw(2) << clock.seconds().count();
+    duration << std::setfill(L'0') << std::setw(2) << d.count()
+             << L':' << std::setw(2) << elapsed.hours().count()
+             << L':' << std::setw(2) << elapsed.minutes().count()
+             << L':' << std::setw(2) << elapsed.seconds().count();
+    info.add(L"server.start-time", start.str());
+    info.add(L"server.uptime", duration.str());
+#else
     info.add(L"server.start-time", std::format(L"{:%FT%T}", start_time));
     info.add(L"server.uptime", std::format(L"{:02}:{:%T}", d.count(), hh_mm_ss{uptime - d}));
+#endif
 
     std::wstringstream replyString;
     // This is needed for backwards compatibility with old clients

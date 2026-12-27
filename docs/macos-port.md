@@ -1,4 +1,4 @@
-# Native macOS port — milestone 6
+# Native macOS port — milestone 7
 
 Baseline: upstream CasparCG 2.6 Dev, 31b6ef7. Branch: feature/macos.
 This is a development harness, **not** the playout server. The Apple build
@@ -146,3 +146,28 @@ convert or copy BGRA; no end-to-end zero-copy or realtime guarantee is implied.
 
 This remains a native harness: the existing CasparCG image_mixer and consumers
 are not yet connected.
+
+## Experimental upstream headless core build (master parity only)
+
+The native probe build remains the default. Set CASPARCG_MACOS_CORE=ON to
+build the actual upstream common, core and protocol CMake targets, with
+Boost, TBB and SIMDe installed. The common library links the Darwin platform
+implementations already built in the probe harness. The headless build
+does not depend on GLEW, OpenGL or SFML; it reuses the existing disabled OSD
+branch (diagnostic window unavailable). INFO SERVER preserves the master
+timestamp and uptime formats without relying on unavailable libc++ chrono
+formatting on the macOS deployment baseline.
+
+    brew install boost tbb simde
+    cmake -S src -B build-core -DCASPARCG_MACOS_CORE=ON -DCMAKE_PREFIX_PATH="$(brew --prefix)" -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+    cmake --build build-core --target casparcg-macos-core-test
+    ctest --test-dir build-core -R '^macos_upstream_core$' -V
+
+The smoke test uses the real master video format repository, AMCP command
+registry, tokenizer, VERSION and INFO SERVER handlers and AsyncEventServer
+on an ephemeral localhost port. No new AMCP commands or broadcast features
+are added. The test intentionally creates no video channels, media modules,
+or externally accessible service. The production shell executable and
+image mixer integration are still missing; CASPARCG_MACOS_FULL_SERVER
+continues to reject configuration. Native compilation and execution are
+pending the dedicated CI workflow.

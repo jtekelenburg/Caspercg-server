@@ -28,13 +28,14 @@
 #include <common/executor.h>
 #include <common/timer.h>
 
+#ifndef CASPARCG_MACOS_HEADLESS_CORE
 #include <SFML/Graphics.hpp>
+#include <GL/glew.h>
+#endif
 
 #include <boost/circular_buffer.hpp>
 
 #include <tbb/concurrent_unordered_map.h>
-
-#include <GL/glew.h>
 
 #include <atomic>
 #include <cstdio>
@@ -49,7 +50,7 @@ namespace fs = std::filesystem;
 
 namespace caspar { namespace core { namespace diagnostics { namespace osd {
 
-#if SFML_VERSION_MAJOR >= 3
+#if defined(CASPARCG_MACOS_HEADLESS_CORE) || SFML_VERSION_MAJOR >= 3
 
 void register_sink() {}
 void show_graphs(bool value) {}

@@ -42,6 +42,10 @@ class AsyncEventServer
                               unsigned short                              port);
 
     ~AsyncEventServer();
+#ifdef CASPARCG_MACOS_HEADLESS_CORE
+    // Lets isolated CI bind to port zero without racing another test.
+    unsigned short local_port_for_test() const;
+#endif
 
     void add_client_lifecycle_object_factory(const lifecycle_factory_t& lifecycle_factory);
 
